@@ -27,6 +27,7 @@ button.ghost{background:transparent;color:var(--brand)}button.sm{min-height:36px
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--ocre);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <style>
@@ -42,8 +43,9 @@ nav.tabs a.on{background:var(--bg);color:var(--ink);opacity:1}
 <header class="top"><div class="in">
   <h1 id="tProy">Mi lotificación</h1>
   <p>Prueba gratis · control de lotes, ventas al crédito y pagos</p>
-  <nav class="tabs" id="tabs">
-    <a href="#inicio">Inicio</a><a href="#ajustes">Precios y crédito</a><a href="#lotes">Lotes</a><a href="#clientes">Clientes</a><a href="#ventas">Ventas</a><a href="#pagos">Pagos</a>
+  <div id="ubar" class="hidden" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px;font-size:14px"><span id="uNom"></span><span id="uGuard" style="opacity:.85"></span><button type="button" class="sm ghost" id="salir" style="color:inherit;border-color:currentColor">Salir</button></div>
+  <nav class="tabs hidden" id="tabs">
+    <a href="#pruebas" id="tabAdm" class="hidden">Pruebas</a><a href="#inicio">Inicio</a><a href="#ajustes">Precios y crédito</a><a href="#lotes">Lotes</a><a href="#clientes">Clientes</a><a href="#ventas">Ventas</a><a href="#pagos">Pagos</a>
   </nav>
 </div></header>
 
@@ -74,7 +76,43 @@ td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
 </style>
 <main class="wrap">
 <div id="aviso"></div>
-<div class="card" style="background:light-dark(#fbf0d2,#3a3320);border-color:var(--ocre)"><b>Esta es una prueba.</b> Llénela con sus propios lotes y clientes. Lo que anote se guarda solo en este teléfono o computadora; nadie más lo ve.</div>
+<section id="login" class="card" style="max-width:440px;margin:20px auto">
+  <h2>Entrar a su prueba</h2>
+  <p class="mut">Escriba el usuario y la contraseña que le enviamos por WhatsApp.</p>
+  <form id="f-login">
+    <label>Usuario<input id="li-u" autocomplete="username" autocapitalize="none" required></label>
+    <label style="margin-top:10px">Contraseña<input id="li-c" type="password" autocomplete="current-password" required></label>
+    <div class="row"><button type="submit" id="li-b">Entrar</button></div>
+    <p class="mut" id="li-msg"></p>
+  </form>
+  <p class="mut">¿No tiene usuario? Pídalo gratis por WhatsApp al <a href="https://wa.me/50379310797?text=Hola%2C%20quiero%20probar%20el%20sistema%20para%20lotificadoras">7931-0797</a>.</p>
+</section>
+<section id="cerrada" class="card hidden" style="max-width:520px;margin:20px auto;text-align:center">
+  <h2>Su prueba terminó</h2>
+  <p id="cer-txt"></p>
+  <p>Sus datos están guardados. Si contrata el sistema, los seguimos usando.</p>
+  <div class="row" style="justify-content:center"><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://wa.me/50379310797?text=Hola%2C%20mi%20prueba%20del%20sistema%20para%20lotificadoras%20termin%C3%B3%20y%20quiero%20seguir">Escribir por WhatsApp</a></div>
+</section>
+<div id="app" class="hidden">
+<div class="card" id="banner" style="background:light-dark(#fbf0d2,#3a3320);border-color:var(--ocre)"><b>Esta es su prueba gratis.</b> Llénela con sus propios lotes y clientes. Todo se guarda en su usuario: puede entrar desde el teléfono o la computadora. Nadie más ve sus datos. <span id="diasq"></span></div>
+
+<!-- PRUEBAS (solo administradora) -->
+<section id="v-pruebas" class="hidden">
+  <form class="card" id="f-adm">
+    <h2>Crear usuario de prueba</h2>
+    <p class="mut">Cada cliente tiene su propio usuario y sus datos. La prueba dura los días que usted ponga.</p>
+    <div class="grid">
+      <label>Nombre del cliente o lotificación<input id="ad-nom" required maxlength="90"></label>
+      <label>Usuario<input id="ad-u" required maxlength="30" autocapitalize="none" placeholder="sanmarcos"></label>
+      <label>Contraseña<input id="ad-c" required minlength="6" maxlength="40"></label>
+      <label>Días de prueba<input id="ad-d" type="number" min="1" max="365" value="30"></label>
+    </div>
+    <div class="row"><button type="submit">Crear usuario</button><button type="button" class="ghost" id="ad-gen">Inventar contraseña</button></div>
+    <p class="mut" id="ad-msg"></p>
+    <div class="res hidden" id="ad-wa"></div>
+  </form>
+  <div class="card"><h2>Usuarios de prueba</h2><div id="ad-lst"></div><p class="mut" id="ad-lmsg"></p></div>
+</section>
 
 <!-- INICIO -->
 <section id="v-inicio">
@@ -214,7 +252,9 @@ td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
   </form>
   <div class="card"><h2>Pagos recibidos</h2><div id="lst-pag"></div></div>
 </section>
-<div class="card" style="text-align:center"><h2>¿Le gustaría usarlo en su lotificación?</h2><p class="mut">Le ayudamos a pasar sus datos y lo dejamos listo.</p><div class="row" style="justify-content:center"><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://wa.me/50379310797?text=Hola%2C%20prob%C3%A9%20el%20sistema%20para%20lotificadoras%20y%20me%20interesa">Escríbanos por WhatsApp</a></div><p class="mut">WhatsApp 7931-0797 · Ordena tu Negocio</p><button type="button" class="danger" id="reset" style="margin-top:10px">Borrar todo y empezar de nuevo</button></div>
+<div class="card" id="cta" style="text-align:center"><h2>¿Le gustaría usarlo en su lotificación?</h2><p class="mut">Le ayudamos a pasar sus datos y lo dejamos listo.</p><div class="row" style="justify-content:center"><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://wa.me/50379310797?text=Hola%2C%20prob%C3%A9%20el%20sistema%20para%20lotificadoras%20y%20me%20interesa">Escríbanos por WhatsApp</a></div><p class="mut">WhatsApp 7931-0797 · Ordena tu Negocio</p><button type="button" class="danger" id="reset" style="margin-top:10px">Borrar todo y empezar de nuevo</button></div>
+<form class="card" id="f-clave"><h3>Cambiar mi contraseña</h3><div class="grid"><label>Contraseña nueva<input id="cl-n" type="password" minlength="6" autocomplete="new-password" required></label></div><div class="row"><button type="submit" class="ghost">Cambiar contraseña</button><span class="mut" id="cl-msg"></span></div></form>
+</div>
 </main>
 
 <style>
@@ -226,6 +266,7 @@ td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
 </style>
 <div id="modal" class="hidden" role="dialog" aria-modal="true"><div class="recibo" id="modal-in"></div></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -250,6 +291,7 @@ const letras=n=>{const c=Math.round(r2(n)*100),ent=Math.floor(c/100);const t=(en
 /* ---------- estado ---------- */
 const DEF={proyecto:'Mi lotificación',precioM2:0,primaPct:5,tasaMensual:1,plazo:144,sigRecibo:1,sigContrato:1,pols:{},recargoTipo:'no',recargoValor:0,recargoGracia:5};
 const S={aj:{...DEF},lotes:[],clientes:[],ventas:[],pagos:[]};
+let sb=null,uid=null,cuenta=null,esAdmin=false,cargando=true,ultimo='',tGuard=null,guardando=false,pend=false;
 let db=null,listo=false;
 const aviso=t=>{const a=$('aviso');a.textContent=t||'';a.style.display=t?'block':'none'};
 const AJ=()=>({...DEF,...S.aj});
@@ -289,8 +331,8 @@ const recargoDe=(v,s)=>{const a=AJ();if(a.recargoTipo==='no'||!s.atrasadas)retur
 const precioSug=(pol,area)=>{const a=AJ();const m2=+(a.pols||{})[pol]||+a.precioM2||0;return r2(m2*(+area||0))};
 
 /* ---------- navegación ---------- */
-const VIEWS=['inicio','ajustes','lotes','clientes','ventas','pagos'];
-function ir(){const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:'inicio';VIEWS.forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v))}
+const VIEWS=['pruebas','inicio','ajustes','lotes','clientes','ventas','pagos'];
+function ir(){const h=location.hash.slice(1);const v=VIEWS.includes(h)&&(h!=='pruebas'||esAdmin)?h:'inicio';VIEWS.forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v))}
 addEventListener('hashchange',ir);ir();
 
 /* ---------- render ---------- */
@@ -473,14 +515,72 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
 $('modal').addEventListener('click',ev=>{if(ev.target.id==='modal')$('modal').classList.add('hidden')});
 addEventListener('keydown',ev=>{if(ev.key==='Escape')$('modal').classList.add('hidden')});
 
-/* ---------- arranque (demo: se guarda en este navegador) ---------- */
-const KEY='lotificadora-demo-v1';
-try{const g=JSON.parse(localStorage.getItem(KEY)||'null');if(g){S.aj={...DEF,...(g.aj||{})};['lotes','clientes','ventas','pagos'].forEach(c=>S[c]=Array.isArray(g[c])?g[c]:[])}}catch{}
-let sinGuardar=false;
-const persistir=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{if(!sinGuardar){sinGuardar=true;aviso('Este navegador no deja guardar. Puede probar, pero lo que anote se borra al cerrar.')}}};
+/* ---------- arranque: usuarios y guardado en la nube ---------- */
+const CFG={url:'https://zjqogeateqsgortmswbt.supabase.co',key:'sb_publishable_6-XSGhoGL2aKdZkxnxOG7Q_1WjLTijN'};
+const DOM='@prueba-lotes.ordenatunegocio.app';
+const show=(id,on)=>$(id).classList.toggle('hidden',!on);
+function persistir(){if(cargando||!uid)return;const j=JSON.stringify({aj:S.aj,lotes:S.lotes,clientes:S.clientes,ventas:S.ventas,pagos:S.pagos});if(j===ultimo)return;$('uGuard').textContent='Guardando…';clearTimeout(tGuard);tGuard=setTimeout(()=>subir(j),700)}
+async function subir(j){if(guardando){pend=true;return}guardando=true;
+  const {error}=await sb.from('lotif_datos').upsert({user_id:uid,datos:JSON.parse(j),actualizado:new Date().toISOString()});
+  guardando=false;if(error){$('uGuard').textContent='';aviso('No se pudo guardar. Revise su internet; se volverá a intentar con el próximo cambio.');}else{ultimo=j;aviso('');$('uGuard').textContent='Guardado ✓'}
+  if(pend){pend=false;persistir()}}
+addEventListener('beforeunload',ev=>{if(guardando||$('uGuard').textContent==='Guardando…'){ev.preventDefault();ev.returnValue=''}});
+function cargarEn(d){d=d||{};S.aj={...DEF,...(d.aj||{})};['lotes','clientes','ventas','pagos'].forEach(c=>S[c]=Array.isArray(d[c])?d[c]:[])}
 $('reset').addEventListener('click',()=>{const b=$('reset');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Toque otra vez para borrar todo';setTimeout(()=>{b.dataset.c='';b.textContent='Borrar todo y empezar de nuevo'},3000);return}
   S.aj={...DEF};S.lotes=[];S.clientes=[];S.ventas=[];S.pagos=[];abierto=null;$('estado').classList.add('hidden');b.dataset.c='';b.textContent='Borrar todo y empezar de nuevo';render();location.hash='ajustes'});
-iniVenta();$('p-fecha').value=hoy();render();
+const msgErr=m=>/Invalid login/i.test(m)?'Usuario o contraseña incorrectos.':/fetch|network/i.test(m)?'No hay conexión. Revise su internet.':m.replace(/^.*?exception:?\s*/i,'');
+function pantalla(modo){show('login',modo==='login');show('cerrada',modo==='cerrada');show('app',modo==='app');show('tabs',modo==='app');show('ubar',modo!=='login')}
+async function entrar(){
+  const {data:{user}}=await sb.auth.getUser();if(!user){pantalla('login');return}
+  uid=user.id;const {data:adm}=await sb.rpc('lotif_es_admin');esAdmin=adm===true;show('tabAdm',esAdmin);
+  const {data:c}=await sb.from('lotif_cuentas').select('*').eq('user_id',uid).maybeSingle();cuenta=c;
+  $('uNom').textContent=(c&&c.nombre)||user.email;
+  if(!c&&!esAdmin){pantalla('cerrada');$('cer-txt').textContent='Este usuario no tiene una prueba activa.';return}
+  const dl=c?Math.round((pd(c.vence)-pd(hoy()))/864e5):999;
+  if(dl<0&&!esAdmin){pantalla('cerrada');$('cer-txt').textContent='Su prueba de 30 días terminó el '+fF(c.vence)+'.';return}
+  $('diasq').textContent=c&&!esAdmin?(dl===0?'Su prueba vence hoy.':`Le quedan ${dl} días de prueba (hasta el ${fF(c.vence)}).`):'';
+  const {data:d,error}=await sb.from('lotif_datos').select('datos').eq('user_id',uid).maybeSingle();
+  if(error){aviso('No se pudieron cargar sus datos. Recargue la página.');return}
+  cargarEn(d&&d.datos);ultimo=JSON.stringify({aj:S.aj,lotes:S.lotes,clientes:S.clientes,ventas:S.ventas,pagos:S.pagos});
+  if(!d){try{const g=JSON.parse(localStorage.getItem('lotificadora-demo-v1')||'null');if(g&&(g.lotes||[]).length){cargarEn(g);ultimo=''}}catch{}}
+  cargando=false;show('banner',!esAdmin);show('cta',!esAdmin);pantalla('app');ir();render();if(esAdmin)cargarAdm();
+}
+$('f-login').addEventListener('submit',async ev=>{ev.preventDefault();if(!sb)return;let u=$('li-u').value.trim().toLowerCase();if(!u.includes('@'))u+=DOM;
+  $('li-b').disabled=true;$('li-msg').textContent='Entrando…';const {error}=await sb.auth.signInWithPassword({email:u,password:$('li-c').value});$('li-b').disabled=false;
+  if(error){$('li-msg').textContent=msgErr(error.message);return}$('li-msg').textContent='';$('f-login').reset();await entrar()});
+$('salir').addEventListener('click',async()=>{if($('uGuard').textContent==='Guardando…'){clearTimeout(tGuard);await subir(JSON.stringify({aj:S.aj,lotes:S.lotes,clientes:S.clientes,ventas:S.ventas,pagos:S.pagos}))}
+  await sb.auth.signOut();uid=null;esAdmin=false;cargando=true;cargarEn({});ultimo='';$('uGuard').textContent='';location.hash='';pantalla('login')});
+$('f-clave').addEventListener('submit',async ev=>{ev.preventDefault();const {error}=await sb.auth.updateUser({password:$('cl-n').value});$('cl-msg').textContent=error?msgErr(error.message):'Contraseña cambiada.';if(!error)$('f-clave').reset()});
+
+/* ---------- administradora: usuarios de prueba ---------- */
+const clave=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let t='';const r=crypto.getRandomValues(new Uint32Array(8));for(const x of r)t+=a[x%a.length];return t};
+$('ad-gen').addEventListener('click',()=>$('ad-c').value=clave());
+const LINK='https://ordena-tu-negocio.vercel.app/demo-lotes/';
+const textoWA=(nom,u,c,v)=>`Buen día, ${nom}. Le comparto su prueba gratis del sistema para lotificadoras:\n${LINK}\n\nUsuario: ${u}\nContraseña: ${c}\n\nLa prueba dura hasta el ${fF(v)}. Lo que anote queda guardado en su usuario. Cualquier duda, con gusto le ayudo.`;
+async function copiar(t,el){try{await navigator.clipboard.writeText(t);el.textContent='Mensaje copiado. Péguelo en WhatsApp.'}catch{el.textContent='Copie el mensaje de arriba.'}}
+$('f-adm').addEventListener('submit',async ev=>{ev.preventDefault();const nom=$('ad-nom').value.trim(),u=$('ad-u').value.trim().toLowerCase(),c=$('ad-c').value,d=parseInt($('ad-d').value)||30;
+  $('ad-msg').textContent='Creando…';const {error}=await sb.rpc('lotif_crear_cliente',{p_usuario:u,p_clave:c,p_nombre:nom,p_dias:d});
+  if(error){$('ad-msg').textContent=msgErr(error.message);return}
+  const v=addD(hoy(),d);const t=textoWA(nom,u,c,v);$('ad-msg').textContent='Usuario creado.';
+  $('ad-wa').innerHTML=`<b>Mensaje para WhatsApp</b><pre style="white-space:pre-wrap;font:15px/1.5 'Public Sans',sans-serif;margin:8px 0">${e(t)}</pre><div class="row"><button type="button" id="ad-cp">Copiar mensaje</button><span class="mut" id="ad-cpm"></span></div>`;show('ad-wa',true);
+  $('ad-cp').onclick=()=>copiar(t,$('ad-cpm'));$('f-adm').reset();$('ad-d').value=30;cargarAdm()});
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
+let CU=[];
+async function cargarAdm(){const {data,error}=await sb.from('lotif_cuentas').select('*').order('creado',{ascending:false});if(error){$('ad-lst').innerHTML='<div class="empty">No se pudo cargar la lista.</div>';return}
+  CU=(data||[]).filter(c=>c.user_id!==uid);
+  $('ad-lst').innerHTML=CU.length?'<div class="scroll"><table class="stack"><thead><tr><th>Cliente</th><th>Usuario</th><th>Creado</th><th>Vence</th><th>Estado</th><th></th></tr></thead><tbody>'+CU.map(c=>{const dl=Math.round((pd(c.vence)-pd(hoy()))/864e5);
+    return `<tr><td>${e(c.nombre)}</td><td>${e(c.usuario)}</td><td>${fF(String(c.creado).slice(0,10))}</td><td>${fF(c.vence)}</td><td><span class="pill ${dl<0?'p-bad':dl<=5?'p-reservado':'p-ok'}">${dl<0?'Terminó':dl===0?'Vence hoy':'Quedan '+dl+' días'}</span></td><td><div class="row" style="margin:0"><button type="button" class="sm ghost" data-adm="mas" data-id="${e(c.user_id)}">+30 días</button><button type="button" class="sm ghost" data-adm="clave" data-id="${e(c.user_id)}">Nueva contraseña</button>${dl>=0?`<button type="button" class="sm danger" data-adm="quitar" data-id="${e(c.user_id)}">Quitar acceso</button>`:''}</div></td></tr>`}).join('')+'</tbody></table></div>':'<div class="empty">Aún no ha creado usuarios de prueba.</div>'}
+$('ad-lst').addEventListener('click',async ev=>{const b=ev.target.closest('[data-adm]');if(!b)return;const c=CU.find(x=>x.user_id===b.dataset.id);if(!c)return;const m=$('ad-lmsg');
+  if(b.dataset.adm==='mas'){const base=c.vence<hoy()?hoy():c.vence;const {error}=await sb.from('lotif_cuentas').update({vence:addD(base,30)}).eq('user_id',c.user_id);m.textContent=error?msgErr(error.message):`${c.nombre}: prueba hasta el ${fF(addD(base,30))}.`;cargarAdm()}
+  if(b.dataset.adm==='quitar'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Toque otra vez';return}const {error}=await sb.from('lotif_cuentas').update({vence:addD(hoy(),-1)}).eq('user_id',c.user_id);m.textContent=error?msgErr(error.message):`${c.nombre} ya no puede entrar. Sus datos siguen guardados.`;cargarAdm()}
+  if(b.dataset.adm==='clave'){const k=clave();const {error}=await sb.rpc('lotif_cambiar_clave',{p_user:c.user_id,p_clave:k});if(error){m.textContent=msgErr(error.message);return}
+    const t=textoWA(c.nombre,c.usuario,k,c.vence);m.innerHTML=`Nueva contraseña de ${e(c.nombre)}: <b>${e(k)}</b> <button type="button" class="sm" id="ad-cp2">Copiar mensaje</button>`;$('ad-cp2').onclick=()=>copiar(t,m)}
+});
+
+iniVenta();$('p-fecha').value=hoy();
+if(!window.supabase){aviso('No se pudo cargar el sistema. Revise su internet y recargue la página.')}
+else{sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'lotif-prueba-sesion'}});
+  pantalla('login');entrar().catch(()=>aviso('No se pudo conectar. Revise su internet y recargue la página.'))}
 }
 </script>
 </body>
