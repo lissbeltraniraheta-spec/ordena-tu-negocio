@@ -222,6 +222,7 @@ td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
 .recibo{background:#fffdf8;color:#1d241f;max-width:520px;width:100%;border-radius:12px;padding:22px;border-top:8px solid #1e3a2b}
 .recibo h2{color:#1e3a2b;margin:0}.recibo table td{border-color:#e3dac8}
 .recibo .tot{font:600 22px Fraunces,Georgia,serif}
+@media print{@page{size:letter;margin:14mm}body{background:#fff}body>*:not(#modal){display:none!important}#modal{position:static;display:block!important;background:none;padding:0;overflow:visible}.recibo{max-width:none;border:1px solid #1e3a2b;border-top-width:8px;color:#000}.recibo .row,#m-msg{display:none!important}}
 </style>
 <div id="modal" class="hidden" role="dialog" aria-modal="true"><div class="recibo" id="modal-in"></div></div>
 
@@ -448,7 +449,7 @@ function verRecibo(p){const v=S.ventas.find(x=>x.id===p.ventaId)||{};const c=cli
   <p>Recibimos de <b>${e(c.nombre||'—')}</b> la cantidad de <b>${$$(p.monto)}</b><br><i>${e(letras(p.monto))}</i><br>en concepto de pago por ${e(nomLote(l))}, contrato n.º ${e(v.contrato)}.${p.nota?'<br>Nota: '+e(p.nota):''}</p>
   <table><tbody><tr><td>Saldo anterior</td><td class="num">${$$(p.saldoAnt)}</td></tr>${p.recargo?`<tr><td>Recargo por atraso</td><td class="num">${$$(p.recargo)}</td></tr>`:''}<tr><td>Interés</td><td class="num">${$$(p.interes)}</td></tr><tr><td>Abono a capital</td><td class="num">${$$(p.capital)}</td></tr><tr><td class="tot">Saldo actual</td><td class="num tot">${$$(p.saldoNuevo)}</td></tr></tbody></table>
   <p style="margin-top:30px;border-top:1px solid #999;width:60%;padding-top:4px;font-size:14px">Firma y sello</p>
-  <div class="row"><button type="button" data-act="copiar" >Copiar texto del recibo</button><button type="button" class="ghost" data-act="cerrar" style="color:#1e3a2b;border-color:#1e3a2b">Cerrar</button><button type="button" class="danger" data-act="borrar-pago" data-id="${e(p.id)}">Anular recibo</button></div><p id="m-msg" style="font-size:14px;color:#5f625a">Para imprimir use el menú del navegador.</p>`;
+  <div class="row"><button type="button" data-act="imprimir">Imprimir recibo</button><button type="button" class="ghost" data-act="copiar" style="color:#1e3a2b;border-color:#1e3a2b">Copiar texto</button><button type="button" class="ghost" data-act="cerrar" style="color:#1e3a2b;border-color:#1e3a2b">Cerrar</button><button type="button" class="danger" data-act="borrar-pago" data-id="${e(p.id)}">Anular recibo</button></div><p id="m-msg" style="font-size:14px;color:#5f625a">También puede guardarlo como PDF desde la ventana de imprimir.</p>`;
   $('modal').dataset.txt=txt;$('modal').classList.remove('hidden')}
 
 /* ---------- clics ---------- */
@@ -461,6 +462,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-ac
     try{await borrar('ventas',id);const l=lote(v.loteId);if(l)await guardar('lotes',l.id,sinId(l,{estado:'libre'}));abierto=null;$('estado').classList.add('hidden')}catch{}}
   if(act==='recibo'){const p=S.pagos.find(x=>x.id===id);if(p)verRecibo(p)}
   if(act==='cerrar')$('modal').classList.add('hidden');
+  if(act==='imprimir'){try{window.print()}catch{$('m-msg').textContent='Este navegador no deja imprimir. Use el menú del navegador.'}}
   if(act==='copiar'){try{await navigator.clipboard.writeText($('modal').dataset.txt);$('m-msg').textContent='Copiado. Péguelo en WhatsApp.'}catch{$('m-msg').textContent='No se pudo copiar en este navegador.'}}
   if(act==='borrar-pago'){const p=S.pagos.find(x=>x.id===id);if(!p)return;const ult=pagosDe(p.ventaId).slice(-1)[0];if(!ult||ult.id!==id){$('m-msg').textContent='Solo se puede anular el último recibo de este cliente.';return}
     if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Toque otra vez para anular';return}try{await borrar('pagos',id);$('modal').classList.add('hidden')}catch{}}
