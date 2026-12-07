@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prueba gratis · Sistema para lotificadoras</title>
+<meta name="claude:search" content="Sistema en blanco para controlar la venta de lotes de una lotificación: lotes con precio y estado en un plano de colores, clientes, ventas al contado y al crédito con prima, tasa de interés mensual y plazo, pagos con recibo correlativo, recargo por atraso opcional y estado de cuenta. Calcula la cuota, separa interés y capital y avisa de cuotas vencidas. Parecido a un talonario de recibos y una tabla de amortización.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: libro de control de la oficina de ventas, claro y sereno, para alguien que no es técnico
+   IDEA: el talonario y el plano de lotificación: cada lote es un cuadrito de color, cada pago un recibo
+   PICTURE: el plano de lotes por polígono, en colores libre / reservado / vendido
+   COLOUR and TYPE: arena #f1ebdf, verde bosque #1e3a2b, ocre #c9a24a; Fraunces para títulos, Public Sans para todo lo demás
+   LAYOUT: barra de pestañas arriba, una columna de formularios y tablas, se apila en el teléfono */
+:root{color-scheme:light dark;--bg:light-dark(#f1ebdf,#16211b);--card:light-dark(#fffdf8,#1e2b23);--ink:light-dark(#1d241f,#ece6d8);--mut:light-dark(#5f625a,#a9ab9f);--line:light-dark(#ddd3c0,#33433a);--brand:light-dark(#1e3a2b,#9cc7a6);--ocre:light-dark(#a9821f,#d9b45a);--libre:#5d8f63;--vend:#a85f48;--res:#c49a43;--bad:light-dark(#a8362a,#ef8a7c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.1;margin:0 0 .5em;text-wrap:balance}
+h1{font-size:clamp(26px,4vw,38px)}h2{font-size:24px}h3{font-size:18px}
+.wrap{max-width:1100px;margin:0 auto;padding:16px max(4vw,14px) 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:0 0 16px}
+.mut{color:var(--mut);font-size:14px}.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+button,.btn{font:600 15px "Public Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--brand);background:var(--brand);color:light-dark(#fff,#13201a);cursor:pointer}
+button.ghost{background:transparent;color:var(--brand)}button.sm{min-height:36px;padding:0 10px;font-size:14px}button.danger{border-color:var(--bad);color:var(--bad);background:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--ocre);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header.top{background:var(--brand);color:light-dark(#f1ebdf,#13201a)}
+header.top .in{max-width:1100px;margin:0 auto;padding:16px max(4vw,14px) 0}
+header.top h1{color:inherit;margin:0}
+header.top p{margin:4px 0 12px;opacity:.85;font-size:15px}
+nav.tabs{display:flex;gap:4px;overflow-x:auto}
+nav.tabs a{flex:none;color:inherit;text-decoration:none;padding:10px 14px;border-radius:10px 10px 0 0;font-weight:600;opacity:.8}
+nav.tabs a.on{background:var(--bg);color:var(--ink);opacity:1}
+#aviso{display:none;margin:0 0 14px;padding:10px 14px;border-radius:10px;background:light-dark(#fbf0d2,#3a3320);border:1px solid var(--ocre);font-size:15px}
+</style>
+<header class="top"><div class="in">
+  <h1 id="tProy">Mi lotificación</h1>
+  <p>Prueba gratis · control de lotes, ventas al crédito y pagos</p>
+  <nav class="tabs" id="tabs">
+    <a href="#inicio">Inicio</a><a href="#ajustes">Precios y crédito</a><a href="#lotes">Lotes</a><a href="#clientes">Clientes</a><a href="#ventas">Ventas</a><a href="#pagos">Pagos</a>
+  </nav>
+</div></header>
+
+<style>
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+label{display:block;font-size:14px;font-weight:600;color:var(--mut)}
+input,select,textarea{display:block;width:100%;margin-top:4px;font:16px "Public Sans",sans-serif;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:light-dark(#fff,#15201a);color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpi b{display:block;font:600 clamp(22px,3vw,30px) Fraunces,Georgia,serif;color:var(--brand)}
+.big{font:600 clamp(30px,5vw,44px) Fraunces,Georgia,serif;color:var(--brand)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;border-bottom:2px solid var(--line);padding:6px 8px}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap}
+.p-libre{background:var(--libre)}.p-vendido{background:var(--vend)}.p-reservado{background:var(--res)}.p-bad{background:var(--bad)}.p-ok{background:var(--brand)}
+.plano{display:grid;gap:14px}
+.pol h3{margin:0 0 6px}.lots{display:flex;flex-wrap:wrap;gap:6px}
+.lot{width:54px;height:54px;border-radius:8px;border:0;padding:0;color:#fff;font:700 14px "Public Sans",sans-serif;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18);min-height:0}
+.lot.libre{background:var(--libre)}.lot.vendido{background:var(--vend)}.lot.reservado{background:var(--res)}
+.leyenda{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin:6px 0 12px}.leyenda i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.empty{padding:22px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:14px}
+.res{background:light-dark(#f7f1e3,#18241d);border-radius:12px;padding:14px;margin-top:12px}
+.hidden{display:none!important}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<main class="wrap">
+<div id="aviso"></div>
+<div class="card" style="background:light-dark(#fbf0d2,#3a3320);border-color:var(--ocre)"><b>Esta es una prueba.</b> Llénela con sus propios lotes y clientes. Lo que anote se guarda solo en este teléfono o computadora; nadie más lo ve.</div>
+
+<!-- INICIO -->
+<section id="v-inicio">
+  <div class="kpis" id="kpis"></div>
+  <div class="card" style="margin-top:16px">
+    <h2>Cobros</h2>
+    <p class="mut">Cuotas vencidas y las que vencen en los próximos 7 días.</p>
+    <div id="alertas"></div>
+  </div>
+  <div class="card">
+    <h2>Calcular una cuota</h2>
+    <p class="mut">Para darle el dato a un cliente antes de vender. No guarda nada.</p>
+    <div class="grid">
+      <label>Precio del lote ($)<input id="s-precio" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <label>Prima (%)<input id="s-prima" type="number" min="0" step="0.1"></label>
+      <label>Interés mensual (%)<input id="s-tasa" type="number" min="0" step="0.01"></label>
+      <label>Plazo (meses)<input id="s-plazo" type="number" min="1" step="1"></label>
+    </div>
+    <div class="res" id="s-res"></div>
+  </div>
+</section>
+
+<!-- AJUSTES -->
+<section id="v-ajustes" class="hidden">
+  <form class="card" id="f-aj">
+    <h2>Precios y condiciones de crédito</h2>
+    <p class="mut">Estos valores se ponen solos al vender un lote. En cada venta los puede cambiar si negoció otra cosa.</p>
+    <div class="grid">
+      <label>Nombre del proyecto<input id="a-proy" maxlength="80"></label>
+      <label>Precio por vara² o m² ($)<input id="a-m2" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <label>Prima (% del precio)<input id="a-prima" type="number" min="0" step="0.1"></label>
+      <label>Interés mensual (%)<input id="a-tasa" type="number" min="0" step="0.01"></label>
+      <label>Plazo (meses)<input id="a-plazo" type="number" min="1" step="1"></label>
+      <label>Próximo recibo n.º<input id="a-rec" type="number" min="1" step="1"></label>
+      <label>Próximo contrato n.º<input id="a-con" type="number" min="1" step="1"></label>
+    </div>
+    <p class="mut" id="a-equiv"></p>
+    <h3 style="margin-top:18px">Recargo por atraso</h3>
+    <p class="mut">Usted decide si cobra recargo. Si no cobra, déjelo en "No cobrar".</p>
+    <div class="grid">
+      <label>¿Cobra recargo?<select id="a-rtipo"><option value="no">No cobrar</option><option value="fijo">Sí, un monto fijo por cuota atrasada</option><option value="pct">Sí, un % de la cuota atrasada</option></select></label>
+      <label id="a-rvl">Monto ($) o porcentaje (%)<input id="a-rval" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <label id="a-rgl">Días de gracia<input id="a-rgra" type="number" min="0" step="1"></label>
+    </div>
+    <div class="row"><button type="submit">Guardar</button><span class="mut" id="a-ok"></span></div>
+  </form>
+  <div class="card">
+    <h3>Precio por polígono (opcional)</h3>
+    <p class="mut">Si un polígono tiene otro precio por vara² o m², póngalo aquí. Si lo deja vacío se usa el precio general.</p>
+    <div class="grid" id="a-pols"></div>
+    <div class="row"><input id="a-newpol" placeholder="Nuevo polígono, ej. A" maxlength="10" style="max-width:220px;margin:0"><button class="ghost" id="a-addpol" type="button">Agregar polígono</button></div>
+  </div>
+</section>
+
+<!-- LOTES -->
+<section id="v-lotes" class="hidden">
+  <form class="card" id="f-lote">
+    <h2 id="l-tit">Agregar lote</h2>
+    <div class="grid">
+      <label>Polígono<input id="l-pol" required maxlength="10" placeholder="A"></label>
+      <label>Número de lote<input id="l-num" required maxlength="10" placeholder="1"></label>
+      <label>Área (vara² o m²)<input id="l-area" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <label>Precio ($)<input id="l-precio" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+      <label>Estado<select id="l-est"><option value="libre">Libre</option><option value="reservado">Reservado</option><option value="vendido">Vendido</option></select></label>
+      <label>Nota<input id="l-nota" maxlength="120" placeholder="Esquina, frente a calle…"></label>
+    </div>
+    <p class="mut" id="l-hint"></p>
+    <div class="row"><button type="submit" id="l-save">Guardar lote</button><button type="button" class="ghost hidden" id="l-cancel">Cancelar</button><button type="button" class="danger hidden" id="l-del">Borrar lote</button></div>
+    <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">Agregar varios lotes de una vez</summary>
+      <div class="grid" style="margin-top:10px">
+        <label>Polígono<input id="m-pol" maxlength="10" placeholder="B"></label>
+        <label>Del lote n.º<input id="m-de" type="number" min="1" step="1"></label>
+        <label>Al lote n.º<input id="m-a" type="number" min="1" step="1"></label>
+        <label>Área de cada uno<input id="m-area" type="number" min="0" step="0.01"></label>
+      </div>
+      <div class="row"><button type="button" class="ghost" id="m-go">Crear lotes</button><span class="mut">El precio se calcula con el área y el precio por vara² o m².</span></div>
+    </details>
+  </form>
+  <div class="card">
+    <h2>Plano de lotes</h2>
+    <div class="leyenda"><span><i style="background:var(--libre)"></i>Libre</span><span><i style="background:var(--res)"></i>Reservado</span><span><i style="background:var(--vend)"></i>Vendido</span></div>
+    <div class="plano" id="plano"></div>
+  </div>
+</section>
+
+<!-- CLIENTES -->
+<section id="v-clientes" class="hidden">
+  <form class="card" id="f-cli">
+    <h2 id="c-tit">Agregar cliente</h2>
+    <div class="grid">
+      <label>Nombre completo<input id="c-nom" required maxlength="90"></label>
+      <label>Teléfono<input id="c-tel" maxlength="20" inputmode="tel" placeholder="7000-0000"></label>
+      <label>Dirección<input id="c-dir" maxlength="140"></label>
+    </div>
+    <div class="row"><button type="submit">Guardar cliente</button><button type="button" class="ghost hidden" id="c-cancel">Cancelar</button></div>
+  </form>
+  <div class="card"><h2>Clientes</h2><div id="lst-cli"></div></div>
+</section>
+
+<!-- VENTAS -->
+<section id="v-ventas" class="hidden">
+  <form class="card" id="f-ven">
+    <h2>Vender un lote</h2>
+    <div class="grid">
+      <label>Lote<select id="v-lote" required></select></label>
+      <label>Cliente<select id="v-cli" required></select></label>
+      <label>Fecha<input id="v-fecha" type="date" required></label>
+      <label>Forma<select id="v-tipo"><option value="credito">Al crédito</option><option value="contado">Al contado</option></select></label>
+      <label>Precio ($)<input id="v-precio" type="number" min="0" step="0.01" required inputmode="decimal"></label>
+    </div>
+    <div class="grid" id="v-cred" style="margin-top:12px">
+      <label>Prima ($)<input id="v-prima" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <label>Interés mensual (%)<input id="v-tasa" type="number" min="0" step="0.01"></label>
+      <label>Plazo (meses)<input id="v-plazo" type="number" min="1" step="1"></label>
+      <label>Primera cuota<input id="v-primera" type="date"></label>
+    </div>
+    <div class="res" id="v-res"></div>
+    <div class="row"><button type="submit">Guardar venta</button><span class="mut" id="v-msg"></span></div>
+  </form>
+  <div class="card"><h2>Ventas</h2><div id="lst-ven"></div></div>
+  <div class="card hidden" id="estado"></div>
+</section>
+
+<!-- PAGOS -->
+<section id="v-pagos" class="hidden">
+  <form class="card" id="f-pag">
+    <h2>Registrar un pago</h2>
+    <div class="grid">
+      <label>Cliente y lote<select id="p-ven" required></select></label>
+      <label>Fecha<input id="p-fecha" type="date" required></label>
+      <label>Monto recibido ($)<input id="p-monto" type="number" min="0.01" step="0.01" required inputmode="decimal"></label>
+      <label id="p-recl">Recargo por atraso ($)<input id="p-rec" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <label>Nota<input id="p-nota" maxlength="100" placeholder="Efectivo, depósito…"></label>
+    </div>
+    <div class="res" id="p-res"></div>
+    <div class="row"><button type="submit">Guardar y ver recibo</button></div>
+  </form>
+  <div class="card"><h2>Pagos recibidos</h2><div id="lst-pag"></div></div>
+</section>
+<div class="card" style="text-align:center"><h2>¿Le gustaría usarlo en su lotificación?</h2><p class="mut">Le ayudamos a pasar sus datos y lo dejamos listo.</p><div class="row" style="justify-content:center"><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://wa.me/50379310797?text=Hola%2C%20prob%C3%A9%20el%20sistema%20para%20lotificadoras%20y%20me%20interesa">Escríbanos por WhatsApp</a></div><p class="mut">WhatsApp 7931-0797 · Ordena tu Negocio</p><button type="button" class="danger" id="reset" style="margin-top:10px">Borrar todo y empezar de nuevo</button></div>
+</main>
+
+<style>
+#modal{position:fixed;inset:0;background:rgba(10,20,14,.55);display:flex;align-items:flex-start;justify-content:center;padding:20px 12px;overflow-y:auto;z-index:10}
+.recibo{background:#fffdf8;color:#1d241f;max-width:520px;width:100%;border-radius:12px;padding:22px;border-top:8px solid #1e3a2b}
+.recibo h2{color:#1e3a2b;margin:0}.recibo table td{border-color:#e3dac8}
+.recibo .tot{font:600 22px Fraunces,Georgia,serif}
+</style>
+<div id="modal" class="hidden" role="dialog" aria-modal="true"><div class="recibo" id="modal-in"></div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=n=>Math.round((+n||0)*100)/100;
+const $$=n=>'$'+r2(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pad=n=>String(n).padStart(2,'0');
+const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const pd=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const addM=(s,n)=>{const d=pd(s),day=d.getDate();const t=new Date(d.getFullYear(),d.getMonth()+n,1);const last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();t.setDate(Math.min(day,last));return ds(t)};
+const fF=s=>{if(!s)return '';const d=pd(s);return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear()};
+const nid=()=>'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const U=['','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve','veinte','veintiuno','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis','veintisiete','veintiocho','veintinueve'];
+const D=['','','','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa'];
+const C=['','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos'];
+const pal=n=>{if(n<30)return U[n];if(n<100)return D[Math.floor(n/10)]+(n%10?' y '+U[n%10]:'');if(n===100)return 'cien';if(n<1000)return C[Math.floor(n/100)]+(n%100?' '+pal(n%100):'');
+  if(n<1e6){const m=Math.floor(n/1000),r=n%1000;return (m===1?'mil':pal(m).replace(/uno$/,'ún')+' mil')+(r?' '+pal(r):'')}
+  const m=Math.floor(n/1e6),r=n%1e6;return (m===1?'un millón':pal(m).replace(/uno$/,'ún')+' millones')+(r?' '+pal(r):'')};
+const letras=n=>{const c=Math.round(r2(n)*100),ent=Math.floor(c/100);const t=(ent?pal(ent):'cero')+' '+pad(c%100)+'/100 dólares';return t.charAt(0).toUpperCase()+t.slice(1)};
+
+/* ---------- estado ---------- */
+const DEF={proyecto:'Mi lotificación',precioM2:0,primaPct:5,tasaMensual:1,plazo:144,sigRecibo:1,sigContrato:1,pols:{},recargoTipo:'no',recargoValor:0,recargoGracia:5};
+const S={aj:{...DEF},lotes:[],clientes:[],ventas:[],pagos:[]};
+let db=null,listo=false;
+const aviso=t=>{const a=$('aviso');a.textContent=t||'';a.style.display=t?'block':'none'};
+const AJ=()=>({...DEF,...S.aj});
+const sinId=(o,x)=>{const {id:_,...r}=o;return {...r,...x}};
+
+async function guardar(col,id,obj){
+  if(db){try{await db.collection(col).doc(id).set(obj)}catch(err){fallo(err);throw err}}
+  else{const L=S[col],i=L.findIndex(x=>x.id===id);const o={id,...obj};if(i<0)L.push(o);else L[i]=o;render()}
+}
+async function borrar(col,id){
+  if(db){try{await db.collection(col).doc(id).delete()}catch(err){fallo(err);throw err}}
+  else{S[col]=S[col].filter(x=>x.id!==id);render()}
+}
+async function guardarAj(obj){
+  if(db){try{await db.doc('ajustes/general').set(obj)}catch(err){fallo(err);throw err}}
+  else{S.aj=obj;render()}
+}
+function fallo(err){const c=err&&err.code;aviso(c==='quota_exceeded'?'Se llenó el espacio de datos. Borre registros que ya no use.':c==='invalid_argument'?'No tiene permiso para guardar en esta página. Pida al dueño que le dé acceso de colaborador.':'No se pudo guardar. Revise su internet y vuelva a intentar.')}
+
+/* ---------- cálculos ---------- */
+const cuotaDe=(F,tasa,n)=>{F=+F||0;n=Math.max(1,+n||1);const i=(+tasa||0)/100;if(F<=0)return 0;return r2(i?F*i/(1-Math.pow(1+i,-n)):F/n)};
+const lote=id=>S.lotes.find(l=>l.id===id);
+const cli=id=>S.clientes.find(c=>c.id===id);
+const nomLote=l=>l?('Polígono '+l.pol+', lote '+l.num):'(lote borrado)';
+const pagosDe=vid=>S.pagos.filter(p=>p.ventaId===vid).sort((a,b)=>(a.fecha+a.recibo).localeCompare(b.fecha+b.recibo)||(a.recibo-b.recibo));
+function situacion(v){
+  const fin=v.tipo==='credito'?r2(v.precio-v.prima):0;
+  const ps=pagosDe(v.id);const cap=ps.reduce((s,p)=>s+(+p.capital||0),0),pag=ps.reduce((s,p)=>s+(+p.monto||0)-(+p.recargo||0),0),rec=ps.reduce((s,p)=>s+(+p.recargo||0),0),int=ps.reduce((s,p)=>s+(+p.interes||0),0);
+  const saldo=Math.max(0,r2(fin-cap));
+  if(v.tipo!=='credito'||saldo<=0.004)return {fin,saldo,pag,int,cap,rec,ps,cubiertas:0,prox:null,estado:'cancelado',dias:0,atrasadas:0};
+  const cubiertas=v.cuota>0?Math.floor(pag/v.cuota+0.001):0;
+  const prox=addM(v.primera,cubiertas);const dif=Math.round((pd(prox)-pd(hoy()))/864e5);
+  const gr=+AJ().recargoGracia||0;let atrasadas=0;for(let k=cubiertas;k<cubiertas+600;k++){const f=addM(v.primera,k);if(Math.round((pd(hoy())-pd(f))/864e5)>gr)atrasadas++;else break}
+  return {fin,saldo,pag,int,cap,rec,ps,cubiertas,prox,estado:dif<0?'vencida':dif<=7?'pronto':'al-dia',dias:dif,atrasadas};
+}
+const recargoDe=(v,s)=>{const a=AJ();if(a.recargoTipo==='no'||!s.atrasadas)return 0;const u=a.recargoTipo==='fijo'?+a.recargoValor||0:r2(v.cuota*(+a.recargoValor||0)/100);return r2(u*s.atrasadas)};
+const precioSug=(pol,area)=>{const a=AJ();const m2=+(a.pols||{})[pol]||+a.precioM2||0;return r2(m2*(+area||0))};
+
+/* ---------- navegación ---------- */
+const VIEWS=['inicio','ajustes','lotes','clientes','ventas','pagos'];
+function ir(){const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:'inicio';VIEWS.forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v))}
+addEventListener('hashchange',ir);ir();
+
+/* ---------- render ---------- */
+function render(){
+  if(typeof persistir==='function')persistir();
+  const a=AJ();$('tProy').textContent=a.proyecto||'Mi lotificación';
+  rInicio();rAjustes();rLotes();rClientes();rVentas();rPagos();
+}
+function rInicio(){
+  const vend=S.lotes.filter(l=>l.estado==='vendido').length,lib=S.lotes.filter(l=>l.estado==='libre').length;
+  const sits=S.ventas.map(v=>({v,s:situacion(v)}));
+  const porCobrar=sits.reduce((t,x)=>t+x.s.saldo,0);
+  const mes=hoy().slice(0,7);const cobMes=S.pagos.filter(p=>String(p.fecha).startsWith(mes)).reduce((t,p)=>t+(+p.monto||0),0);
+  $('kpis').innerHTML=[['Lotes',S.lotes.length],['Libres',lib],['Vendidos',vend],['Saldo por cobrar',$$(porCobrar)],['Cobrado este mes',$$(cobMes)]].map(k=>`<div class="kpi"><span class="mut">${k[0]}</span><b>${e(k[1])}</b></div>`).join('');
+  const al=sits.filter(x=>x.s.estado==='vencida'||x.s.estado==='pronto').sort((a,b)=>a.s.dias-b.s.dias);
+  if(!S.ventas.length){$('alertas').innerHTML='<div class="empty">Todavía no hay ventas. Empiece en <a href="#ajustes">Precios y crédito</a>, luego agregue sus <a href="#lotes">lotes</a> y <a href="#clientes">clientes</a>.</div>';return}
+  if(!al.length){$('alertas').innerHTML='<div class="empty">Todos los clientes están al día.</div>';return}
+  $('alertas').innerHTML='<div class="scroll"><table class="stack"><thead><tr><th>Cliente</th><th>Lote</th><th>Cuota</th><th>Fecha</th><th>Situación</th><th></th></tr></thead><tbody>'+al.map(({v,s})=>{
+    const c=cli(v.clienteId)||{};const rg=recargoDe(v,s);const txt=s.estado==='vencida'?`Vencida hace ${-s.dias} días`+(rg?` · recargo ${$$(rg)}`:''):s.dias===0?'Vence hoy':`Vence en ${s.dias} días`;
+    return `<tr><td>${e(c.nombre||'—')}</td><td>${e(nomLote(lote(v.loteId)))}</td><td class="num">${$$(v.cuota)}</td><td>${fF(s.prox)}</td><td><span class="pill ${s.estado==='vencida'?'p-bad':'p-reservado'}">${txt}</span></td><td><button class="sm ghost" data-act="wa" data-id="${e(v.id)}" type="button">Copiar recordatorio</button></td></tr>`}).join('')+'</tbody></table></div><p class="mut" id="wa-ok"></p>';
+}
+function sim(){
+  const a=AJ();const P=+$('s-precio').value||0,pp=$('s-prima').value===''?a.primaPct:+$('s-prima').value,t=$('s-tasa').value===''?a.tasaMensual:+$('s-tasa').value,n=$('s-plazo').value===''?a.plazo:+$('s-plazo').value;
+  if(!P){$('s-res').innerHTML='<span class="mut">Escriba el precio del lote para ver la cuota.</span>';return}
+  const prima=r2(P*pp/100),F=r2(P-prima),c=cuotaDe(F,t,n);
+  $('s-res').innerHTML=`<div class="mut">Cuota mensual</div><div class="big">${$$(c)}</div><div class="mut">Prima ${$$(prima)} · Financiado ${$$(F)} · ${e(n)} meses al ${e(t)}% mensual · Total a pagar ${$$(prima+c*n)}</div>`;
+}
+function rAjustes(){
+  const a=AJ();const f=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#f-aj');
+  if(!f){$('a-proy').value=a.proyecto;$('a-m2').value=a.precioM2||'';$('a-prima').value=a.primaPct;$('a-tasa').value=a.tasaMensual;$('a-plazo').value=a.plazo;$('a-rec').value=a.sigRecibo;$('a-con').value=a.sigContrato;$('a-rtipo').value=a.recargoTipo||'no';$('a-rval').value=a.recargoValor||'';$('a-rgra').value=a.recargoGracia??5}
+  recVis();
+  equiv();
+  ['s-prima','s-tasa','s-plazo'].forEach((id,i)=>$(id).placeholder=[a.primaPct,a.tasaMensual,a.plazo][i]);sim();
+  const pols=[...new Set([...Object.keys(a.pols||{}),...S.lotes.map(l=>l.pol)])].sort();
+  $('a-pols').innerHTML=pols.length?pols.map(p=>`<label>Polígono ${e(p)} ($ por unidad)<input data-pol="${e(p)}" type="number" min="0" step="0.01" value="${e((a.pols||{})[p]??'')}" placeholder="${e(a.precioM2||'')}"></label>`).join(''):'<span class="mut">Aún no hay polígonos.</span>';
+}
+function recVis(){const n=$('a-rtipo').value==='no';$('a-rvl').classList.toggle('hidden',n);$('a-rgl').classList.toggle('hidden',n);$('a-rvl').firstChild.textContent=$('a-rtipo').value==='pct'?'Porcentaje de la cuota (%)':'Monto por cuota atrasada ($)';$('p-recl').classList.toggle('hidden',AJ().recargoTipo==='no')}
+$('a-rtipo').addEventListener('change',recVis);
+function equiv(){const t=+$('a-tasa').value||0;$('a-equiv').textContent=t?`${t}% mensual equivale a ${r2(t*12)}% al año. Plazo de ${+$('a-plazo').value||0} meses = ${r2((+$('a-plazo').value||0)/12)} años.`:''}
+function rLotes(){
+  const g={};S.lotes.forEach(l=>(g[l.pol]=g[l.pol]||[]).push(l));
+  const ks=Object.keys(g).sort();
+  $('plano').innerHTML=ks.length?ks.map(k=>`<div class="pol"><h3>Polígono ${e(k)} <span class="mut">· ${g[k].length} lotes</span></h3><div class="lots">${g[k].sort((a,b)=>String(a.num).localeCompare(String(b.num),'es',{numeric:true})).map(l=>`<button type="button" class="lot ${e(l.estado)}" data-act="lote" data-id="${e(l.id)}" title="${e('Lote '+l.num+' · '+$$(l.precio)+' · '+l.estado)}">${e(l.num)}</button>`).join('')}</div></div>`).join(''):'<div class="empty">Aún no hay lotes. Agregue el primero arriba.</div>';
+}
+function rClientes(){
+  $('lst-cli').innerHTML=S.clientes.length?'<div class="scroll"><table class="stack"><thead><tr><th>Nombre</th><th>Teléfono</th><th>Dirección</th><th>Lotes</th><th></th></tr></thead><tbody>'+[...S.clientes].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es')).map(c=>`<tr><td>${e(c.nombre)}</td><td>${e(c.tel)}</td><td>${e(c.dir)}</td><td>${S.ventas.filter(v=>v.clienteId===c.id).map(v=>e(nomLote(lote(v.loteId)))).join('<br>')}</td><td><button class="sm ghost" type="button" data-act="cli" data-id="${e(c.id)}">Editar</button></td></tr>`).join('')+'</tbody></table></div>':'<div class="empty">Aún no hay clientes.</div>';
+}
+function opciones(){
+  const vl=$('v-lote').value,vc=$('v-cli').value;
+  const libres=S.lotes.filter(l=>l.estado!=='vendido').sort((a,b)=>(a.pol+a.num).localeCompare(b.pol+b.num,'es',{numeric:true}));
+  $('v-lote').innerHTML='<option value="">— Elija un lote —</option>'+libres.map(l=>`<option value="${e(l.id)}">${e(nomLote(l)+' · '+$$(l.precio))}</option>`).join('');
+  $('v-cli').innerHTML='<option value="">— Elija un cliente —</option>'+[...S.clientes].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es')).map(c=>`<option value="${e(c.id)}">${e(c.nombre)}</option>`).join('');
+  $('v-lote').value=vl;$('v-cli').value=vc;
+  const pv=$('p-ven').value;const cr=S.ventas.filter(v=>v.tipo==='credito'&&situacion(v).saldo>0);
+  $('p-ven').innerHTML='<option value="">— Elija —</option>'+cr.map(v=>`<option value="${e(v.id)}">${e((cli(v.clienteId)||{}).nombre||'—')} · ${e(nomLote(lote(v.loteId)))}</option>`).join('');$('p-ven').value=pv;
+}
+function rVentas(){
+  opciones();calcVenta();
+  $('lst-ven').innerHTML=S.ventas.length?'<div class="scroll"><table class="stack"><thead><tr><th>Contrato</th><th>Cliente</th><th>Lote</th><th>Forma</th><th class="num">Precio</th><th class="num">Cuota</th><th class="num">Saldo</th><th></th></tr></thead><tbody>'+[...S.ventas].sort((a,b)=>b.contrato-a.contrato).map(v=>{const s=situacion(v);
+    return `<tr><td>${e(v.contrato)}</td><td>${e((cli(v.clienteId)||{}).nombre||'—')}</td><td>${e(nomLote(lote(v.loteId)))}</td><td>${v.tipo==='credito'?'Al crédito':'Al contado'}</td><td class="num">${$$(v.precio)}</td><td class="num">${v.tipo==='credito'?$$(v.cuota):''}</td><td class="num">${$$(s.saldo)}</td><td><button class="sm ghost" type="button" data-act="estado" data-id="${e(v.id)}">Estado de cuenta</button></td></tr>`}).join('')+'</tbody></table></div>':'<div class="empty">Aún no hay ventas.</div>';
+  if(abierto)estadoCuenta(abierto);
+}
+function rPagos(){
+  calcPago();
+  const ps=[...S.pagos].sort((a,b)=>b.recibo-a.recibo);
+  $('lst-pag').innerHTML=ps.length?'<div class="scroll"><table class="stack"><thead><tr><th>Recibo</th><th>Fecha</th><th>Cliente</th><th class="num">Monto</th><th class="num">Interés</th><th class="num">Capital</th><th class="num">Saldo</th><th></th></tr></thead><tbody>'+ps.map(p=>{const v=S.ventas.find(x=>x.id===p.ventaId)||{};
+    return `<tr><td>${e(p.recibo)}</td><td>${fF(p.fecha)}</td><td>${e((cli(v.clienteId)||{}).nombre||'—')}</td><td class="num">${$$(p.monto)}</td><td class="num">${$$(p.interes)}</td><td class="num">${$$(p.capital)}</td><td class="num">${$$(p.saldoNuevo)}</td><td><button class="sm ghost" type="button" data-act="recibo" data-id="${e(p.id)}">Recibo</button></td></tr>`}).join('')+'</tbody></table></div>':'<div class="empty">Aún no hay pagos.</div>';
+}
+
+/* ---------- ajustes ---------- */
+$('f-aj').addEventListener('input',equiv);
+$('f-aj').addEventListener('submit',async ev=>{ev.preventDefault();const a=AJ();
+  const o={...a,proyecto:$('a-proy').value.trim()||'Mi lotificación',precioM2:r2($('a-m2').value),primaPct:+$('a-prima').value||0,tasaMensual:+$('a-tasa').value||0,plazo:Math.max(1,parseInt($('a-plazo').value)||1),sigRecibo:Math.max(1,parseInt($('a-rec').value)||1),sigContrato:Math.max(1,parseInt($('a-con').value)||1),recargoTipo:$('a-rtipo').value,recargoValor:r2($('a-rval').value),recargoGracia:Math.max(0,parseInt($('a-rgra').value)||0)};
+  try{await guardarAj(o);$('a-ok').textContent='Guardado.';setTimeout(()=>$('a-ok').textContent='',2500)}catch{}
+});
+$('a-pols').addEventListener('change',async ev=>{const i=ev.target.closest('[data-pol]');if(!i)return;const a=AJ();const pols={...(a.pols||{})};if(i.value==='')delete pols[i.dataset.pol];else pols[i.dataset.pol]=r2(i.value);try{await guardarAj({...a,pols})}catch{}});
+$('a-addpol').addEventListener('click',async()=>{const p=$('a-newpol').value.trim().toUpperCase();if(!p)return;const a=AJ();if((a.pols||{})[p]!==undefined)return;try{await guardarAj({...a,pols:{...(a.pols||{}),[p]:a.precioM2||0}});$('a-newpol').value=''}catch{}});
+['s-precio','s-prima','s-tasa','s-plazo'].forEach(id=>$(id).addEventListener('input',sim));
+
+/* ---------- lotes ---------- */
+let editLote=null;
+function hintLote(){const s=precioSug($('l-pol').value.trim().toUpperCase(),$('l-area').value);$('l-hint').textContent=s?`Precio sugerido: ${$$(s)} (área × precio por unidad).`:''}
+['l-pol','l-area'].forEach(id=>$(id).addEventListener('input',()=>{hintLote();const s=precioSug($('l-pol').value.trim().toUpperCase(),$('l-area').value);if(s&&!editLote&&!$('l-precio').dataset.touched)$('l-precio').value=s}));
+$('l-precio').addEventListener('input',()=>$('l-precio').dataset.touched='1');
+function limpiaLote(){editLote=null;$('f-lote').reset();delete $('l-precio').dataset.touched;$('l-tit').textContent='Agregar lote';$('l-save').textContent='Guardar lote';$('l-cancel').classList.add('hidden');$('l-del').classList.add('hidden');$('l-del').textContent='Borrar lote';$('l-hint').textContent=''}
+$('l-cancel').addEventListener('click',limpiaLote);
+$('f-lote').addEventListener('submit',async ev=>{ev.preventDefault();
+  const pol=$('l-pol').value.trim().toUpperCase(),num=$('l-num').value.trim();
+  if(S.lotes.some(l=>l.pol===pol&&String(l.num)===num&&l.id!==editLote)){$('l-hint').textContent='Ese lote ya existe en el polígono '+pol+'.';return}
+  const o={pol,num,area:r2($('l-area').value),precio:r2($('l-precio').value),estado:$('l-est').value,nota:$('l-nota').value.trim()};
+  try{await guardar('lotes',editLote||nid(),o);limpiaLote();$('l-pol').value=pol;$('l-pol').focus()}catch{}
+});
+$('l-del').addEventListener('click',async()=>{const b=$('l-del');if(S.ventas.some(v=>v.loteId===editLote)){$('l-hint').textContent='Este lote tiene una venta. Borre primero la venta.';return}
+  if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Toque otra vez para borrar';setTimeout(()=>{b.dataset.c='';b.textContent='Borrar lote'},3000);return}
+  b.dataset.c='';try{await borrar('lotes',editLote);limpiaLote()}catch{}});
+$('m-go').addEventListener('click',async()=>{const pol=$('m-pol').value.trim().toUpperCase(),de=parseInt($('m-de').value),a=parseInt($('m-a').value),area=r2($('m-area').value);
+  if(!pol||!de||!a||a<de||a-de>199){$('l-hint').textContent='Revise el polígono y los números (máximo 200 lotes a la vez).';return}
+  let n=0;for(let i=de;i<=a;i++){if(S.lotes.some(l=>l.pol===pol&&String(l.num)===String(i)))continue;try{await guardar('lotes',nid(),{pol,num:String(i),area,precio:precioSug(pol,area),estado:'libre',nota:''});n++}catch{break}}
+  $('l-hint').textContent=`Se crearon ${n} lotes en el polígono ${pol}.`});
+
+/* ---------- clientes ---------- */
+let editCli=null;
+$('f-cli').addEventListener('submit',async ev=>{ev.preventDefault();const o={nombre:$('c-nom').value.trim(),tel:$('c-tel').value.trim(),dir:$('c-dir').value.trim()};if(!o.nombre)return;
+  try{await guardar('clientes',editCli||nid(),o);editCli=null;$('f-cli').reset();$('c-tit').textContent='Agregar cliente';$('c-cancel').classList.add('hidden')}catch{}});
+$('c-cancel').addEventListener('click',()=>{editCli=null;$('f-cli').reset();$('c-tit').textContent='Agregar cliente';$('c-cancel').classList.add('hidden')});
+
+/* ---------- ventas ---------- */
+let abierto=null;
+function credVis(){$('v-cred').classList.toggle('hidden',$('v-tipo').value!=='credito')}
+$('v-tipo').addEventListener('change',()=>{credVis();calcVenta()});
+$('v-lote').addEventListener('change',()=>{const l=lote($('v-lote').value);const a=AJ();if(l){$('v-precio').value=l.precio;$('v-prima').value=r2(l.precio*a.primaPct/100)}calcVenta()});
+['v-precio','v-prima','v-tasa','v-plazo'].forEach(id=>$(id).addEventListener('input',calcVenta));
+$('v-fecha').addEventListener('change',()=>{$('v-primera').value=addM($('v-fecha').value,1);calcVenta()});
+function calcVenta(){const P=+$('v-precio').value||0;
+  if($('v-tipo').value!=='credito'){$('v-res').innerHTML=P?`<div class="mut">Pago único al contado</div><div class="big">${$$(P)}</div>`:'<span class="mut">Elija el lote para ver el precio.</span>';return}
+  const pr=+$('v-prima').value||0,t=+$('v-tasa').value||0,n=parseInt($('v-plazo').value)||0,F=r2(P-pr);
+  if(!P||!n){$('v-res').innerHTML='<span class="mut">Elija el lote y revise prima, interés y plazo para ver la cuota.</span>';return}
+  const c=cuotaDe(F,t,n);$('v-res').innerHTML=`<div class="mut">Cuota mensual</div><div class="big">${$$(c)}</div><div class="mut">Financiado ${$$(F)} · ${n} meses al ${e(t)}% mensual (${r2(t*12)}% al año) · Total ${$$(pr+c*n)}</div>`}
+function iniVenta(){const a=AJ();$('v-fecha').value=hoy();$('v-primera').value=addM(hoy(),1);$('v-tasa').value=a.tasaMensual;$('v-plazo').value=a.plazo;credVis()}
+$('f-ven').addEventListener('submit',async ev=>{ev.preventDefault();const a=AJ();const l=lote($('v-lote').value);if(!l||!$('v-cli').value){$('v-msg').textContent='Elija el lote y el cliente.';return}
+  const tipo=$('v-tipo').value,P=r2($('v-precio').value);const o={loteId:l.id,clienteId:$('v-cli').value,fecha:$('v-fecha').value,tipo,precio:P,contrato:a.sigContrato};
+  if(tipo==='credito'){o.prima=r2($('v-prima').value);o.tasa=+$('v-tasa').value||0;o.plazo=Math.max(1,parseInt($('v-plazo').value)||1);o.primera=$('v-primera').value||addM(o.fecha,1);o.cuota=cuotaDe(P-o.prima,o.tasa,o.plazo);
+    if(o.prima>P){$('v-msg').textContent='La prima no puede ser mayor que el precio.';return}}
+  else{o.prima=P;o.tasa=0;o.plazo=0;o.cuota=0;o.primera=''}
+  try{await guardar('ventas',nid(),o);await guardar('lotes',l.id,sinId(l,{estado:'vendido'}));await guardarAj({...AJ(),sigContrato:a.sigContrato+1});
+    $('f-ven').reset();iniVenta();calcVenta();$('v-msg').textContent=`Venta guardada. Contrato n.º ${o.contrato}.`;setTimeout(()=>$('v-msg').textContent='',4000)}catch{}});
+function estadoCuenta(id){const v=S.ventas.find(x=>x.id===id);const box=$('estado');if(!v){box.classList.add('hidden');abierto=null;return}abierto=id;
+  const s=situacion(v),c=cli(v.clienteId)||{},l=lote(v.loteId);
+  let proy='';if(v.tipo==='credito'&&s.saldo>0){let sal=s.saldo,f=s.prox||v.primera,rows=[],k=s.cubiertas;const i=v.tasa/100;
+    while(sal>0.004&&rows.length<v.plazo+12){k++;const int=r2(sal*i);let cap=r2(v.cuota-int);if(cap>sal||k>=v.plazo)cap=sal;if(cap<=0){rows.push(`<tr><td colspan="6">Con esta cuota el interés no deja abonar a capital. Revise el plazo o la tasa.</td></tr>`);break}
+      sal=r2(sal-cap);rows.push(`<tr><td>${k}</td><td>${fF(f)}</td><td class="num">${$$(int+cap)}</td><td class="num">${$$(int)}</td><td class="num">${$$(cap)}</td><td class="num">${$$(sal)}</td></tr>`);f=addM(f,1)}
+    proy=`<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">Tabla de amortización de lo que falta (${rows.length} cuotas)</summary><div class="scroll"><table><thead><tr><th>Cuota</th><th>Fecha</th><th class="num">Pago</th><th class="num">Interés</th><th class="num">Capital</th><th class="num">Saldo</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></details>`}
+  const ps=s.ps;
+  box.innerHTML=`<h2>Estado de cuenta · contrato n.º ${e(v.contrato)}</h2>
+  <p><b>${e(c.nombre||'—')}</b> · ${e(c.tel||'')}<br>${e(nomLote(l))}${l&&l.area?' · '+e(l.area)+' de área':''}</p>
+  <div class="kpis"><div class="kpi"><span class="mut">Precio</span><b>${$$(v.precio)}</b></div><div class="kpi"><span class="mut">Prima</span><b>${$$(v.prima)}</b></div>${v.tipo==='credito'?`<div class="kpi"><span class="mut">Cuota (${e(v.plazo)} meses, ${e(v.tasa)}% mensual)</span><b>${$$(v.cuota)}</b></div><div class="kpi"><span class="mut">Pagado</span><b>${$$(s.pag)}</b></div><div class="kpi"><span class="mut">Saldo de capital</span><b>${$$(s.saldo)}</b></div>`:''}</div>
+  ${v.tipo==='credito'?`<p>${s.saldo<=0.004?'<span class="pill p-ok">Lote cancelado</span>':s.estado==='vencida'?`<span class="pill p-bad">Cuota vencida desde ${fF(s.prox)}</span>${recargoDe(v,s)?` Recargo por atraso: <b>${$$(recargoDe(v,s))}</b>`:''}`:`Próxima cuota: <b>${fF(s.prox)}</b>`}</p>`:'<p><span class="pill p-ok">Pagado al contado</span></p>'}
+  ${ps.length?'<div class="scroll"><table class="stack"><thead><tr><th>Recibo</th><th>Fecha</th><th class="num">Saldo anterior</th><th class="num">Monto</th><th class="num">Recargo</th><th class="num">Interés</th><th class="num">Capital</th><th class="num">Saldo</th></tr></thead><tbody>'+ps.map(p=>`<tr><td>${e(p.recibo)}</td><td>${fF(p.fecha)}</td><td class="num">${$$(p.saldoAnt)}</td><td class="num">${$$(p.monto)}</td><td class="num">${p.recargo?$$(p.recargo):''}</td><td class="num">${$$(p.interes)}</td><td class="num">${$$(p.capital)}</td><td class="num">${$$(p.saldoNuevo)}</td></tr>`).join('')+'</tbody></table></div>':(v.tipo==='credito'?'<p class="mut">Aún no hay pagos de cuotas.</p>':'')}
+  ${proy}
+  <div class="row"><button type="button" class="ghost" data-act="cerrar-estado">Cerrar</button>${ps.length?'':`<button type="button" class="danger" data-act="borrar-venta" data-id="${e(v.id)}">Borrar venta</button>`}</div>`;
+  box.classList.remove('hidden');}
+
+/* ---------- pagos ---------- */
+function calcPago(){const v=S.ventas.find(x=>x.id===$('p-ven').value);const m=r2($('p-monto').value);
+  if(!v){$('p-res').innerHTML='<span class="mut">Elija el cliente para ver su saldo y su cuota.</span>';return}
+  const s=situacion(v);const rg=recargoDe(v,s);const rc=AJ().recargoTipo==='no'?0:Math.min(m,r2($('p-rec').value));const int=Math.min(r2(m-rc),r2(s.saldo*v.tasa/100)),cap=Math.min(r2(m-rc-int),s.saldo);
+  $('p-res').innerHTML=`<div class="mut">Saldo actual ${$$(s.saldo)} · Cuota ${$$(v.cuota)} · Próxima ${fF(s.prox)}${rg?` · ${s.atrasadas} cuota(s) atrasada(s), recargo sugerido ${$$(rg)}`:''}</div>${m?`<div style="margin-top:6px">${rc?`Recargo <b>${$$(rc)}</b> · `:''}Interés del mes <b>${$$(int)}</b> · Abono a capital <b>${$$(cap)}</b> · Saldo nuevo <b>${$$(s.saldo-cap)}</b>${m-rc>v.cuota+0.004?'<br><span class="mut">Pagó más que la cuota: lo de más se abona a capital.</span>':''}${m-rc-int-cap>0.004?`<br><span class="mut">Sobran ${$$(m-rc-int-cap)}: el saldo ya queda en cero.</span>`:''}</div>`:''}`}
+['p-ven','p-monto','p-rec'].forEach(id=>$(id).addEventListener('input',calcPago));$('p-ven').addEventListener('change',()=>{const v=S.ventas.find(x=>x.id===$('p-ven').value);if(v){const rg=recargoDe(v,situacion(v));$('p-rec').value=rg||'';if(!$('p-monto').value)$('p-monto').value=r2(v.cuota+rg)}calcPago()});
+$('f-pag').addEventListener('submit',async ev=>{ev.preventDefault();const v=S.ventas.find(x=>x.id===$('p-ven').value);const m=r2($('p-monto').value);if(!v||m<=0)return;
+  const a=AJ(),s=situacion(v);const rc=a.recargoTipo==='no'?0:Math.min(m,r2($('p-rec').value));const int=Math.min(r2(m-rc),r2(s.saldo*v.tasa/100)),cap=r2(Math.min(m-rc-int,s.saldo));
+  const o={ventaId:v.id,fecha:$('p-fecha').value,monto:m,recargo:rc,interes:int,capital:cap,saldoAnt:s.saldo,saldoNuevo:r2(s.saldo-cap),recibo:a.sigRecibo,nota:$('p-nota').value.trim()};const id=nid();
+  try{await guardar('pagos',id,o);await guardarAj({...AJ(),sigRecibo:a.sigRecibo+1});$('f-pag').reset();$('p-fecha').value=hoy();verRecibo({id,...o})}catch{}});
+function verRecibo(p){const v=S.ventas.find(x=>x.id===p.ventaId)||{};const c=cli(v.clienteId)||{},l=lote(v.loteId);const a=AJ();
+  const txt=`${a.proyecto}\nRecibo n.º ${p.recibo} · ${fF(p.fecha)}\nRecibimos de ${c.nombre||''} la cantidad de ${$$(p.monto)} (${letras(p.monto)}) por ${nomLote(l)}.\nSaldo anterior ${$$(p.saldoAnt)}${p.recargo?`\nRecargo por atraso ${$$(p.recargo)}`:''}\nInterés ${$$(p.interes)}\nCapital ${$$(p.capital)}\nSaldo actual ${$$(p.saldoNuevo)}`;
+  $('modal-in').innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><h2>${e(a.proyecto)}</h2><div style="text-align:right"><b>Recibo n.º ${e(p.recibo)}</b><br>${fF(p.fecha)}</div></div>
+  <p>Recibimos de <b>${e(c.nombre||'—')}</b> la cantidad de <b>${$$(p.monto)}</b><br><i>${e(letras(p.monto))}</i><br>en concepto de pago por ${e(nomLote(l))}, contrato n.º ${e(v.contrato)}.${p.nota?'<br>Nota: '+e(p.nota):''}</p>
+  <table><tbody><tr><td>Saldo anterior</td><td class="num">${$$(p.saldoAnt)}</td></tr>${p.recargo?`<tr><td>Recargo por atraso</td><td class="num">${$$(p.recargo)}</td></tr>`:''}<tr><td>Interés</td><td class="num">${$$(p.interes)}</td></tr><tr><td>Abono a capital</td><td class="num">${$$(p.capital)}</td></tr><tr><td class="tot">Saldo actual</td><td class="num tot">${$$(p.saldoNuevo)}</td></tr></tbody></table>
+  <p style="margin-top:30px;border-top:1px solid #999;width:60%;padding-top:4px;font-size:14px">Firma y sello</p>
+  <div class="row"><button type="button" data-act="copiar" >Copiar texto del recibo</button><button type="button" class="ghost" data-act="cerrar" style="color:#1e3a2b;border-color:#1e3a2b">Cerrar</button><button type="button" class="danger" data-act="borrar-pago" data-id="${e(p.id)}">Anular recibo</button></div><p id="m-msg" style="font-size:14px;color:#5f625a">Para imprimir use el menú del navegador.</p>`;
+  $('modal').dataset.txt=txt;$('modal').classList.remove('hidden')}
+
+/* ---------- clics ---------- */
+document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act]');if(!b)return;const id=b.dataset.id,act=b.dataset.act;
+  if(act==='lote'){const l=lote(id);if(!l)return;editLote=id;$('l-pol').value=l.pol;$('l-num').value=l.num;$('l-area').value=l.area||'';$('l-precio').value=l.precio;$('l-est').value=l.estado;$('l-nota').value=l.nota||'';$('l-tit').textContent='Editar lote '+l.pol+'-'+l.num;$('l-save').textContent='Guardar cambios';$('l-cancel').classList.remove('hidden');$('l-del').classList.remove('hidden');hintLote();$('f-lote').scrollIntoView({behavior:'smooth'})}
+  if(act==='cli'){const c=cli(id);if(!c)return;editCli=id;$('c-nom').value=c.nombre;$('c-tel').value=c.tel||'';$('c-dir').value=c.dir||'';$('c-tit').textContent='Editar cliente';$('c-cancel').classList.remove('hidden');$('f-cli').scrollIntoView({behavior:'smooth'})}
+  if(act==='estado'){estadoCuenta(id);$('estado').scrollIntoView({behavior:'smooth'})}
+  if(act==='cerrar-estado'){abierto=null;$('estado').classList.add('hidden')}
+  if(act==='borrar-venta'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Toque otra vez para borrar';return}const v=S.ventas.find(x=>x.id===id);if(!v)return;
+    try{await borrar('ventas',id);const l=lote(v.loteId);if(l)await guardar('lotes',l.id,sinId(l,{estado:'libre'}));abierto=null;$('estado').classList.add('hidden')}catch{}}
+  if(act==='recibo'){const p=S.pagos.find(x=>x.id===id);if(p)verRecibo(p)}
+  if(act==='cerrar')$('modal').classList.add('hidden');
+  if(act==='copiar'){try{await navigator.clipboard.writeText($('modal').dataset.txt);$('m-msg').textContent='Copiado. Péguelo en WhatsApp.'}catch{$('m-msg').textContent='No se pudo copiar en este navegador.'}}
+  if(act==='borrar-pago'){const p=S.pagos.find(x=>x.id===id);if(!p)return;const ult=pagosDe(p.ventaId).slice(-1)[0];if(!ult||ult.id!==id){$('m-msg').textContent='Solo se puede anular el último recibo de este cliente.';return}
+    if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Toque otra vez para anular';return}try{await borrar('pagos',id);$('modal').classList.add('hidden')}catch{}}
+  if(act==='wa'){const v=S.ventas.find(x=>x.id===id);if(!v)return;const s=situacion(v),c=cli(v.clienteId)||{};
+    const t=`Buen día, ${c.nombre||''}. Le saludamos de ${AJ().proyecto}. Le recordamos su cuota de ${$$(v.cuota)} del ${nomLote(lote(v.loteId))}, con fecha ${fF(s.prox)}. Su saldo es ${$$(s.saldo)}. Gracias por su pago puntual.`;
+    try{await navigator.clipboard.writeText(t);$('wa-ok').textContent='Recordatorio copiado. Péguelo en WhatsApp.'}catch{$('wa-ok').textContent=t}}
+});
+$('modal').addEventListener('click',ev=>{if(ev.target.id==='modal')$('modal').classList.add('hidden')});
+addEventListener('keydown',ev=>{if(ev.key==='Escape')$('modal').classList.add('hidden')});
+
+/* ---------- arranque (demo: se guarda en este navegador) ---------- */
+const KEY='lotificadora-demo-v1';
+try{const g=JSON.parse(localStorage.getItem(KEY)||'null');if(g){S.aj={...DEF,...(g.aj||{})};['lotes','clientes','ventas','pagos'].forEach(c=>S[c]=Array.isArray(g[c])?g[c]:[])}}catch{}
+let sinGuardar=false;
+const persistir=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{if(!sinGuardar){sinGuardar=true;aviso('Este navegador no deja guardar. Puede probar, pero lo que anote se borra al cerrar.')}}};
+$('reset').addEventListener('click',()=>{const b=$('reset');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Toque otra vez para borrar todo';setTimeout(()=>{b.dataset.c='';b.textContent='Borrar todo y empezar de nuevo'},3000);return}
+  S.aj={...DEF};S.lotes=[];S.clientes=[];S.ventas=[];S.pagos=[];abierto=null;$('estado').classList.add('hidden');b.dataset.c='';b.textContent='Borrar todo y empezar de nuevo';render();location.hash='ajustes'});
+iniVenta();$('p-fecha').value=hoy();render();
+}
+</script>
+</body>
+</html>
