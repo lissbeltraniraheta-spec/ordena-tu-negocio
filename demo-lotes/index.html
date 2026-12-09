@@ -85,7 +85,30 @@ td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
     <div class="row"><button type="submit" id="li-b">Entrar</button></div>
     <p class="mut" id="li-msg"></p>
   </form>
-  <p class="mut">¿No tiene usuario? Pídalo gratis por WhatsApp al <a href="https://wa.me/50379310797?text=Hola%2C%20quiero%20probar%20el%20sistema%20para%20lotificadoras">7931-0797</a>.</p>
+  <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px">
+    <b>¿No tiene usuario?</b>
+    <p class="mut" style="margin:4px 0 0">Pida su prueba gratis de 30 días. Le enviamos su usuario por WhatsApp.</p>
+    <div class="row"><button type="button" class="ghost" id="sa-abrir">Pedir mi prueba gratis</button></div>
+    <form id="f-sa" class="hidden" style="margin-top:12px">
+    <label>Su nombre<input id="sa-nom" required maxlength="90" autocomplete="name"></label>
+    <label style="margin-top:10px">Nombre de la lotificación<input id="sa-lot" maxlength="90"></label>
+    <label style="margin-top:10px">Teléfono o WhatsApp<input id="sa-tel" required maxlength="30" inputmode="tel" autocomplete="tel" placeholder="7000-0000"></label>
+    <div class="row"><button type="submit">Enviar solicitud</button></div>
+    <p class="mut" id="sa-msg"></p>
+  </form>
+  </div>
+</section>
+<section id="pedir" class="card hidden" style="max-width:480px;margin:20px auto">
+  <h2>Pida su prueba gratis</h2>
+  <p>Su cuenta todavía no tiene la prueba del sistema para lotificadoras. Déjenos sus datos y se la activamos por 30 días.</p>
+  <div id="pd-ya" class="res hidden">Ya recibimos su solicitud. Le avisamos por WhatsApp cuando su prueba esté activa; luego solo vuelva a abrir esta página.</div>
+  <form id="f-pd" style="margin-top:12px">
+    <label>Su nombre<input id="pd-nom" required maxlength="90" autocomplete="name"></label>
+    <label style="margin-top:10px">Nombre de la lotificación<input id="pd-lot" maxlength="90"></label>
+    <label style="margin-top:10px">Teléfono o WhatsApp<input id="pd-tel" required maxlength="30" inputmode="tel" autocomplete="tel" placeholder="7000-0000"></label>
+    <div class="row"><button type="submit">Pedir mi prueba</button></div>
+    <p class="mut" id="pd-msg"></p>
+  </form>
 </section>
 <section id="cerrada" class="card hidden" style="max-width:520px;margin:20px auto;text-align:center">
   <h2>Su prueba terminó</h2>
@@ -98,6 +121,7 @@ td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
 
 <!-- PRUEBAS (solo administradora) -->
 <section id="v-pruebas" class="hidden">
+  <div class="card"><h2>Solicitudes de prueba</h2><div id="ad-sol"></div><p class="mut" id="ad-smsg"></p></div>
   <form class="card" id="f-adm">
     <h2>Crear usuario de prueba</h2>
     <p class="mut">Cada cliente tiene su propio usuario y sus datos. La prueba dura los días que usted ponga.</p>
@@ -529,13 +553,13 @@ function cargarEn(d){d=d||{};S.aj={...DEF,...(d.aj||{})};['lotes','clientes','ve
 $('reset').addEventListener('click',()=>{const b=$('reset');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Toque otra vez para borrar todo';setTimeout(()=>{b.dataset.c='';b.textContent='Borrar todo y empezar de nuevo'},3000);return}
   S.aj={...DEF};S.lotes=[];S.clientes=[];S.ventas=[];S.pagos=[];abierto=null;$('estado').classList.add('hidden');b.dataset.c='';b.textContent='Borrar todo y empezar de nuevo';render();location.hash='ajustes'});
 const msgErr=m=>/Invalid login/i.test(m)?'Usuario o contraseña incorrectos.':/fetch|network/i.test(m)?'No hay conexión. Revise su internet.':m.replace(/^.*?exception:?\s*/i,'');
-function pantalla(modo){show('login',modo==='login');show('cerrada',modo==='cerrada');show('app',modo==='app');show('tabs',modo==='app');show('ubar',modo!=='login')}
+function pantalla(modo){show('login',modo==='login');show('cerrada',modo==='cerrada');show('pedir',modo==='pedir');show('app',modo==='app');show('tabs',modo==='app');show('ubar',modo!=='login')}
 async function entrar(){
   const {data:{user}}=await sb.auth.getUser();if(!user){pantalla('login');return}
   uid=user.id;const {data:adm}=await sb.rpc('lotif_es_admin');esAdmin=adm===true;show('tabAdm',esAdmin);
   const {data:c}=await sb.from('lotif_cuentas').select('*').eq('user_id',uid).maybeSingle();cuenta=c;
   $('uNom').textContent=(c&&c.nombre)||user.email;
-  if(!c&&!esAdmin){pantalla('cerrada');$('cer-txt').textContent='Este usuario no tiene una prueba activa.';return}
+  if(!c&&!esAdmin){pantalla('pedir');const {data:ya}=await sb.from('lotif_solicitudes').select('id').eq('user_id',uid).eq('atendida',false).limit(1);show('pd-ya',!!(ya&&ya.length));show('f-pd',!(ya&&ya.length));$('pd-nom').value=(user.user_metadata&&user.user_metadata.nombre)||'';return}
   const dl=c?Math.round((pd(c.vence)-pd(hoy()))/864e5):999;
   if(dl<0&&!esAdmin){pantalla('cerrada');$('cer-txt').textContent='Su prueba de 30 días terminó el '+fF(c.vence)+'.';return}
   $('diasq').textContent=c&&!esAdmin?(dl===0?'Su prueba vence hoy.':`Le quedan ${dl} días de prueba (hasta el ${fF(c.vence)}).`):'';
@@ -543,7 +567,7 @@ async function entrar(){
   if(error){aviso('No se pudieron cargar sus datos. Recargue la página.');return}
   cargarEn(d&&d.datos);ultimo=JSON.stringify({aj:S.aj,lotes:S.lotes,clientes:S.clientes,ventas:S.ventas,pagos:S.pagos});
   if(!d){try{const g=JSON.parse(localStorage.getItem('lotificadora-demo-v1')||'null');if(g&&(g.lotes||[]).length){cargarEn(g);ultimo=''}}catch{}}
-  cargando=false;show('banner',!esAdmin);show('cta',!esAdmin);pantalla('app');ir();render();if(esAdmin)cargarAdm();
+  cargando=false;show('banner',!esAdmin);show('cta',!esAdmin);pantalla('app');ir();render();if(esAdmin){cargarAdm();cargarSol()}
 }
 $('f-login').addEventListener('submit',async ev=>{ev.preventDefault();if(!sb)return;let u=$('li-u').value.trim().toLowerCase();if(!u.includes('@'))u+=DOM;
   $('li-b').disabled=true;$('li-msg').textContent='Entrando…';const {error}=await sb.auth.signInWithPassword({email:u,password:$('li-c').value});$('li-b').disabled=false;
@@ -551,6 +575,32 @@ $('f-login').addEventListener('submit',async ev=>{ev.preventDefault();if(!sb)ret
 $('salir').addEventListener('click',async()=>{if($('uGuard').textContent==='Guardando…'){clearTimeout(tGuard);await subir(JSON.stringify({aj:S.aj,lotes:S.lotes,clientes:S.clientes,ventas:S.ventas,pagos:S.pagos}))}
   await sb.auth.signOut();uid=null;esAdmin=false;cargando=true;cargarEn({});ultimo='';$('uGuard').textContent='';location.hash='';pantalla('login')});
 $('f-clave').addEventListener('submit',async ev=>{ev.preventDefault();const {error}=await sb.auth.updateUser({password:$('cl-n').value});$('cl-msg').textContent=error?msgErr(error.message):'Contraseña cambiada.';if(!error)$('f-clave').reset()});
+
+/* ---------- solicitudes de prueba ---------- */
+$('sa-abrir').addEventListener('click',()=>{show('f-sa',true);$('sa-abrir').classList.add('hidden');$('sa-nom').focus()});
+async function pedir(px,conCuenta){const nom=$(px+'-nom').value.trim(),lot=$(px+'-lot').value.trim(),tel=$(px+'-tel').value.trim();
+  if(tel.replace(/\D/g,'').length<8){$(px+'-msg').textContent='Escriba un teléfono de 8 números.';return}
+  $(px+'-msg').textContent='Enviando…';const row={nombre:nom,lotificacion:lot,telefono:tel};
+  if(conCuenta){const {data:{user}}=await sb.auth.getUser();row.user_id=user.id;row.email=user.email||''}else row.user_id=null;
+  const {error}=await sb.from('lotif_solicitudes').insert(row);
+  if(error){$(px+'-msg').textContent='No se pudo enviar. Revise su internet o escríbanos al WhatsApp 7931-0797.';return}
+  $('f-'+px).reset();show('f-'+px,false);
+  if(conCuenta)show('pd-ya',true);else{$('sa-abrir').classList.add('hidden');$('sa-msg').textContent='';const m=document.createElement('div');m.className='res';m.textContent='Listo. Le enviaremos su usuario y contraseña por WhatsApp.';$('f-sa').after(m)}}
+$('f-sa').addEventListener('submit',ev=>{ev.preventDefault();pedir('sa',false)});
+$('f-pd').addEventListener('submit',ev=>{ev.preventDefault();pedir('pd',true)});
+let SOL=[],solCreando=null;
+const waNum=t=>{const d=String(t).replace(/\D/g,'');return d.length===8?'503'+d:d};
+async function cargarSol(){const {data,error}=await sb.from('lotif_solicitudes').select('*').eq('atendida',false).order('creado',{ascending:false});
+  if(error){$('ad-sol').innerHTML='<div class="empty">No se pudieron cargar las solicitudes.</div>';return}SOL=data||[];
+  $('tabAdm').textContent=SOL.length?`Pruebas (${SOL.length})`:'Pruebas';
+  $('ad-sol').innerHTML=SOL.length?'<div class="scroll"><table class="stack"><thead><tr><th>Nombre</th><th>Lotificación</th><th>Teléfono</th><th>Cuenta</th><th>Fecha</th><th></th></tr></thead><tbody>'+SOL.map(x=>`<tr><td>${e(x.nombre)}</td><td>${e(x.lotificacion)}</td><td><a href="https://wa.me/${e(waNum(x.telefono))}">${e(x.telefono)}</a></td><td>${x.user_id?e(x.email||'Ya tiene cuenta'):'Sin cuenta'}</td><td>${fF(String(x.creado).slice(0,10))}</td><td><div class="row" style="margin:0">${x.user_id?`<button type="button" class="sm" data-sol="activar" data-id="${e(x.id)}">Activar 30 días</button>`:`<button type="button" class="sm" data-sol="crear" data-id="${e(x.id)}">Crear usuario</button>`}<button type="button" class="sm ghost" data-sol="descartar" data-id="${e(x.id)}">Descartar</button></div></td></tr>`).join('')+'</tbody></table></div>':'<div class="empty">No hay solicitudes nuevas.</div>'}
+$('ad-sol').addEventListener('click',async ev=>{const b=ev.target.closest('[data-sol]');if(!b)return;const x=SOL.find(y=>y.id===b.dataset.id);if(!x)return;const m=$('ad-smsg');
+  if(b.dataset.sol==='activar'){const {error}=await sb.rpc('lotif_aprobar',{p_sol:x.id,p_dias:30});if(error){m.textContent=msgErr(error.message);return}
+    const t=`Buen día, ${x.nombre}. Ya está activa su prueba gratis del sistema para lotificadoras por 30 días.\nEntre aquí con su mismo correo y contraseña:\n${LINK}\n\nCualquier duda, con gusto le ayudo.`;
+    m.innerHTML=`Prueba activada para ${e(x.nombre)}. <a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;min-height:36px" href="https://wa.me/${e(waNum(x.telefono))}?text=${encodeURIComponent(t)}">Avisarle por WhatsApp</a>`;cargarSol();cargarAdm()}
+  if(b.dataset.sol==='crear'){solCreando=x;$('ad-nom').value=x.lotificacion||x.nombre;$('ad-u').value=(x.lotificacion||x.nombre).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'').slice(0,20);$('ad-c').value=clave();$('ad-d').value=30;m.textContent='Revise los datos y toque "Crear usuario".';$('f-adm').scrollIntoView({behavior:'smooth'})}
+  if(b.dataset.sol==='descartar'){if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Toque otra vez';return}const {error}=await sb.from('lotif_solicitudes').update({atendida:true}).eq('id',x.id);m.textContent=error?msgErr(error.message):'Solicitud descartada.';cargarSol()}
+});
 
 /* ---------- administradora: usuarios de prueba ---------- */
 const clave=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let t='';const r=crypto.getRandomValues(new Uint32Array(8));for(const x of r)t+=a[x%a.length];return t};
@@ -563,7 +613,9 @@ $('f-adm').addEventListener('submit',async ev=>{ev.preventDefault();const nom=$(
   if(error){$('ad-msg').textContent=msgErr(error.message);return}
   const v=addD(hoy(),d);const t=textoWA(nom,u,c,v);$('ad-msg').textContent='Usuario creado.';
   $('ad-wa').innerHTML=`<b>Mensaje para WhatsApp</b><pre style="white-space:pre-wrap;font:15px/1.5 'Public Sans',sans-serif;margin:8px 0">${e(t)}</pre><div class="row"><button type="button" id="ad-cp">Copiar mensaje</button><span class="mut" id="ad-cpm"></span></div>`;show('ad-wa',true);
-  $('ad-cp').onclick=()=>copiar(t,$('ad-cpm'));$('f-adm').reset();$('ad-d').value=30;cargarAdm()});
+  $('ad-cp').onclick=()=>copiar(t,$('ad-cpm'));
+  if(solCreando){const x=solCreando;solCreando=null;await sb.from('lotif_solicitudes').update({atendida:true}).eq('id',x.id);$('ad-cpm').insertAdjacentHTML('afterend',` <a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://wa.me/${e(waNum(x.telefono))}?text=${encodeURIComponent(t)}">Mandar a ${e(x.nombre)} por WhatsApp</a>`);cargarSol()}
+  $('f-adm').reset();$('ad-d').value=30;cargarAdm()});
 const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
 let CU=[];
 async function cargarAdm(){const {data,error}=await sb.from('lotif_cuentas').select('*').order('creado',{ascending:false});if(error){$('ad-lst').innerHTML='<div class="empty">No se pudo cargar la lista.</div>';return}
