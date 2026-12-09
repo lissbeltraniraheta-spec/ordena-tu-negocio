@@ -375,7 +375,7 @@ function rInicio(){
   if(!S.ventas.length){$('alertas').innerHTML='<div class="empty">Todavía no hay ventas. Empiece en <a href="#ajustes">Precios y crédito</a>, luego agregue sus <a href="#lotes">lotes</a> y <a href="#clientes">clientes</a>.</div>';return}
   if(!al.length){$('alertas').innerHTML='<div class="empty">Todos los clientes están al día.</div>';return}
   $('alertas').innerHTML='<div class="scroll"><table class="stack"><thead><tr><th>Cliente</th><th>Lote</th><th>Cuota</th><th>Fecha</th><th>Situación</th><th></th></tr></thead><tbody>'+al.map(({v,s})=>{
-    const c=cli(v.clienteId)||{};const rg=recargoDe(v,s);const txt=s.estado==='vencida'?`Vencida hace ${-s.dias} días`+(rg?` · recargo ${$$(rg)}`:''):s.dias===0?'Vence hoy':`Vence en ${s.dias} días`;
+    const c=cli(v.clienteId)||{};const rg=recargoDe(v,s);const txt=s.estado==='vencida'?`Vencida hace ${-s.dias} días`+(rg?` · recargo ${$$(rg)}`:''):s.dias===0?'Vence hoy':s.dias===1?'Vence mañana':`Vence en ${s.dias} días`;
     return `<tr><td>${e(c.nombre||'—')}</td><td>${e(nomLote(lote(v.loteId)))}</td><td class="num">${$$(v.cuota)}</td><td>${fF(s.prox)}</td><td><span class="pill ${s.estado==='vencida'?'p-bad':'p-reservado'}">${txt}</span></td><td><button class="sm ghost" data-act="wa" data-id="${e(v.id)}" type="button">Copiar recordatorio</button></td></tr>`}).join('')+'</tbody></table></div><p class="mut" id="wa-ok"></p>';
 }
 function sim(){
