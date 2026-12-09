@@ -580,10 +580,11 @@ $('f-clave').addEventListener('submit',async ev=>{ev.preventDefault();const {err
 $('sa-abrir').addEventListener('click',()=>{show('f-sa',true);$('sa-abrir').classList.add('hidden');$('sa-nom').focus()});
 async function pedir(px,conCuenta){const nom=$(px+'-nom').value.trim(),lot=$(px+'-lot').value.trim(),tel=$(px+'-tel').value.trim();
   if(tel.replace(/\D/g,'').length<8){$(px+'-msg').textContent='Escriba un teléfono de 8 números.';return}
-  $(px+'-msg').textContent='Enviando…';const row={nombre:nom,lotificacion:lot,telefono:tel};
+  $(px+'-msg').textContent='Enviando…';const row={id:crypto.randomUUID(),nombre:nom,lotificacion:lot,telefono:tel};
   if(conCuenta){const {data:{user}}=await sb.auth.getUser();row.user_id=user.id;row.email=user.email||''}else row.user_id=null;
   const {error}=await sb.from('lotif_solicitudes').insert(row);
   if(error){$(px+'-msg').textContent='No se pudo enviar. Revise su internet o escríbanos al WhatsApp 7931-0797.';return}
+  fetch('/api/aviso-solicitud',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:row.id})}).catch(()=>{});
   $('f-'+px).reset();show('f-'+px,false);
   if(conCuenta)show('pd-ya',true);else{$('sa-abrir').classList.add('hidden');$('sa-msg').textContent='';const m=document.createElement('div');m.className='res';m.textContent='Listo. Le enviaremos su usuario y contraseña por WhatsApp.';$('f-sa').after(m)}}
 $('f-sa').addEventListener('submit',ev=>{ev.preventDefault();pedir('sa',false)});
